@@ -40,6 +40,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.ui.jcef.JBCefBrowser
+import com.marktext.jetbrains.JcefProxyPrewarm
 import com.marktext.jetbrains.settings.MarkTextScrollPositions
 import com.marktext.jetbrains.settings.MarkTextSettings
 import com.marktext.jetbrains.editor.structure.MarkdownStructureViewModel
@@ -85,7 +86,14 @@ internal class MarkTextFileEditor(
         runCatching { PsiManager.getInstance(project).findFile(file) }
         EditorFactory.getInstance().createEditor(it, project, file.fileType, false)
     }
-    private val browser = JBCefBrowser()
+    /**
+     * 构造 [JBCefBrowser] 前先预初始化代理配置服务。
+     *
+     * `JBCefApp$Holder.<clinit>` 会请求 `ProxyMigrationService`，若该服务在此时才首次创建，
+     * 平台会打印 “Class initialization must not depend on services” 错误日志；
+     * 编辑器还原可能早于 `MarkTextStartupActivity`，所以这里再兜底一次。
+     */
+    private val browser = createBrowser()
     private val bridge = JcefHostBridge(browser, ::handleHostMessage, ::handleWebReady)
     private val panel = object : JPanel(BorderLayout()), UiDataProvider {
         override fun uiDataSnapshot(sink: DataSink) {
@@ -115,6 +123,11 @@ internal class MarkTextFileEditor(
     /** 使用 IDE 内置查找栏（与文本编辑器的 Ctrl+F 是同一个组件）。 */
     private val findSession: MarkTextFindSession by lazy {
         MarkTextFindSession(project, browser.component, ::searchInWeb, ::navigateWeb, ::closeFind)
+    }
+
+    private fun createBrowser(): JBCefBrowser {
+        JcefProxyPrewarm.initializeOnce()
+        return JBCefBrowser()
     }
 
     private val documentListener = object : DocumentListener {
