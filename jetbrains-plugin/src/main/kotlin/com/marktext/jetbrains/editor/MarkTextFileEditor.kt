@@ -318,6 +318,12 @@ internal class MarkTextFileEditor(
             KeyEvent.VK_ENTER to listOf(0, shift, ctrl),
             KeyEvent.VK_TAB to listOf(0, shift),
             KeyEvent.VK_ESCAPE to listOf(0),
+            // 剪贴板：交给浏览器原生处理，Muya 的 clipboard 模块会监听 paste/cut/copy。
+            KeyEvent.VK_A to listOf(ctrl),
+            KeyEvent.VK_C to listOf(ctrl),
+            KeyEvent.VK_X to listOf(ctrl),
+            KeyEvent.VK_V to listOf(ctrl, shift or ctrl),
+            KeyEvent.VK_INSERT to listOf(ctrl, shift),
             KeyEvent.VK_LEFT to listOf(0, shift, ctrl, shift or ctrl),
             KeyEvent.VK_RIGHT to listOf(0, shift, ctrl, shift or ctrl),
             KeyEvent.VK_UP to listOf(0, shift),
