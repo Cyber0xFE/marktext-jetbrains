@@ -136,16 +136,21 @@ function resolveImageSave(payload: { requestId?: number; src?: string | null }):
   pending(typeof payload.src === 'string' && payload.src.length > 0 ? payload.src : null)
 }
 
+/**
+ * 粘贴的位图以 data URL 进入：交给宿主存到文档目录的 assets/，改用相对路径引用。
+ * 其它来源（网络 URL、本地路径）保持原样。
+ */
+async function resolveImageSource(src: string): Promise<string> {
+  if (!src.startsWith('data:image/')) return src
+  return (await saveImageToHost(src)) ?? src
+}
+
 function registerPlugins(): void {
   Muya.use(CodeBlockLanguageSelector)
   Muya.use(EmojiSelector)
   Muya.use(FootnoteTool)
   Muya.use(ImageEditTool, {
-    imageAction: async ({ src }: { src: string }) => {
-      // 粘贴的位图以 data URL 进入：交给宿主存到文档目录的 assets/，改用相对路径引用。
-      if (!src.startsWith('data:image/')) return src
-      return (await saveImageToHost(src)) ?? src
-    }
+    imageAction: async ({ src }: { src: string }) => resolveImageSource(src)
   })
   Muya.use(ImageResizeBar)
   Muya.use(ImageToolBar)
@@ -219,7 +224,9 @@ function createEditor(payload: DocumentPayload): void {
     ...payload.options,
     markdown: payload.markdown,
     readOnly: payload.readOnly === true,
-    locale: en
+    locale: en,
+    // 粘贴/拖拽图片走 Muya 全局钩子；工具栏插入由 ImageEditTool 自己的选项处理。
+    imageAction: async ({ src }: { src: string }) => resolveImageSource(src)
   }
 
   try {
