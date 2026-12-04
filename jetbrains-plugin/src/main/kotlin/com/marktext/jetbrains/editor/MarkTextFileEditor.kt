@@ -161,6 +161,7 @@ internal class MarkTextFileEditor(
         registerHistoryShortcuts()
         registerSearchShortcuts()
         registerGotoLineShortcut()
+        registerEditingShortcuts()
         bridge.load(WebBundle.html(), WebBundle.baseUrl(file.path))
     }
 
@@ -281,11 +282,11 @@ internal class MarkTextFileEditor(
         }
     }
 
-    private fun registerComponentShortcut(keyStroke: KeyStroke, action: () -> Unit) {
+    private fun registerComponentShortcut(keyStroke: KeyStroke, action: (AnActionEvent) -> Unit) {
         val shortcutAction = object : DumbAwareAction() {
             override fun actionPerformed(event: AnActionEvent) {
                 if (disposed) return
-                action()
+                action(event)
             }
         }
         shortcutAction.registerCustomShortcutSet(
@@ -293,6 +294,52 @@ internal class MarkTextFileEditor(
             browser.component,
             componentShortcutsDisposable,
         )
+    }
+
+    /**
+     * 纯编辑/导航键在 IDE keymap 里都绑给了 `Editor*` 动作（Enter、Tab、方向键、Home/End…）。
+     * 焦点在 JCEF 里时 DataContext 的编辑器是影子 Editor，这些动作会先在它上面执行并吃掉按键，
+     * 导致 Muya 收不到按键（普通字符没有对应动作，所以只有编辑键失灵）。
+     *
+     * 与 undo/redo 一样在组件级抢先注册，再把原始按键重放给 CEF，让 Muya/浏览器自己处理。
+     * 只重放“编辑器内部”的按键，Alt+Enter、Ctrl+PageUp（切换标签）等 IDE 功能键保持原样。
+     */
+    private fun registerEditingShortcuts() {
+        val shift = InputEvent.SHIFT_DOWN_MASK
+        val ctrl = InputEvent.CTRL_DOWN_MASK
+        val alt = InputEvent.ALT_DOWN_MASK
+        val editingKeys = mapOf(
+            // 删除：无修饰、Shift 选区、Ctrl/Alt 按词删除和 Alt+Backspace 的 undo/redo 组合。
+            KeyEvent.VK_BACK_SPACE to listOf(0, shift, ctrl, alt, shift or ctrl, shift or alt,
+                ctrl or alt, shift or ctrl or alt),
+            KeyEvent.VK_DELETE to listOf(0, shift, ctrl, alt, shift or ctrl, shift or alt,
+                ctrl or alt, shift or ctrl or alt),
+            // 换行：Enter、Shift+Enter、Ctrl+Enter（Muya 的 enterHandler 同样处理）。
+            KeyEvent.VK_ENTER to listOf(0, shift, ctrl),
+            KeyEvent.VK_TAB to listOf(0, shift),
+            KeyEvent.VK_ESCAPE to listOf(0),
+            KeyEvent.VK_LEFT to listOf(0, shift, ctrl, shift or ctrl),
+            KeyEvent.VK_RIGHT to listOf(0, shift, ctrl, shift or ctrl),
+            KeyEvent.VK_UP to listOf(0, shift),
+            KeyEvent.VK_DOWN to listOf(0, shift),
+            KeyEvent.VK_HOME to listOf(0, shift, ctrl, shift or ctrl),
+            KeyEvent.VK_END to listOf(0, shift, ctrl, shift or ctrl),
+            KeyEvent.VK_PAGE_UP to listOf(0, shift),
+            KeyEvent.VK_PAGE_DOWN to listOf(0, shift),
+        )
+        for ((keyCode, modifierSets) in editingKeys) {
+            for (modifiers in modifierSets) {
+                registerComponentShortcut(KeyStroke.getKeyStroke(keyCode, modifiers)) { event ->
+                    replayToBrowser(event)
+                }
+            }
+        }
+    }
+
+    private fun replayToBrowser(event: AnActionEvent) {
+        val keyEvent = event.inputEvent as? KeyEvent ?: return
+        if (!browser.isCefBrowserCreated) return
+        browser.cefBrowser.sendKeyEvent(keyEvent)
     }
 
     /**
