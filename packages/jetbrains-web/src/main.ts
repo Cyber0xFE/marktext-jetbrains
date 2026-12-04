@@ -51,6 +51,7 @@ interface HostMessage {
     | 'status'
     | 'searchResults'
     | 'openLink'
+    | 'saveImage'
   markdown?: string
   selectedText?: string
   headingText?: string
@@ -58,6 +59,9 @@ interface HostMessage {
   scrollTop?: number
   selection?: TSelectionState | null
   toc?: unknown
+  dataUrl?: string
+  requestId?: number
+  src?: string | null
   total?: number
   index?: number
   message?: string
@@ -81,6 +85,7 @@ interface HostWindow extends Window {
     findNext: () => void
     findPrevious: () => void
     clearSearch: () => void
+    imageSaved: (payload: { requestId?: number; src?: string | null }) => void
     focus: () => void
   }
 }
@@ -107,12 +112,40 @@ function sendMessage(message: HostMessage): void {
   window.parent.postMessage({ source: 'marktext-jetbrains-web', ...message }, '*')
 }
 
+const pendingImageSaves = new Map<number, (src: string | null) => void>()
+let lastImageSaveRequestId = 0
+
+/** 请求宿主把粘贴的位图存到文档目录，返回保存后的相对路径。 */
+function saveImageToHost(dataUrl: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const requestId = ++lastImageSaveRequestId
+    pendingImageSaves.set(requestId, resolve)
+    sendMessage({ type: 'saveImage', dataUrl, requestId })
+    window.setTimeout(() => {
+      if (!pendingImageSaves.delete(requestId)) return
+      resolve(null)
+    }, 5000)
+  })
+}
+
+function resolveImageSave(payload: { requestId?: number; src?: string | null }): void {
+  if (typeof payload.requestId !== 'number') return
+  const pending = pendingImageSaves.get(payload.requestId)
+  if (!pending) return
+  pendingImageSaves.delete(payload.requestId)
+  pending(typeof payload.src === 'string' && payload.src.length > 0 ? payload.src : null)
+}
+
 function registerPlugins(): void {
   Muya.use(CodeBlockLanguageSelector)
   Muya.use(EmojiSelector)
   Muya.use(FootnoteTool)
   Muya.use(ImageEditTool, {
-    imageAction: async ({ src }: { src: string }) => src
+    imageAction: async ({ src }: { src: string }) => {
+      // 粘贴的位图以 data URL 进入：交给宿主存到文档目录的 assets/，改用相对路径引用。
+      if (!src.startsWith('data:image/')) return src
+      return (await saveImageToHost(src)) ?? src
+    }
   })
   Muya.use(ImageResizeBar)
   Muya.use(ImageToolBar)
@@ -466,6 +499,7 @@ function start(): void {
     findNext: () => searchBridge?.findNext(),
     findPrevious: () => searchBridge?.findPrevious(),
     clearSearch: () => searchBridge?.clear(),
+    imageSaved: resolveImageSave,
     focus: () => editor?.focus()
   }
 

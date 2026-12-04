@@ -50,6 +50,9 @@ import java.io.File
 import java.beans.PropertyChangeSupport
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Base64
 import javax.swing.JComponent
 import javax.swing.KeyStroke
 import javax.swing.JPanel
@@ -63,6 +66,12 @@ internal class MarkTextFileEditor(
     private companion object {
         val LOG = Logger.getInstance(MarkTextFileEditor::class.java)
         const val EDITOR_NAME = "Muya Markdown Editor"
+        const val IMAGE_ASSETS_DIR = "assets"
+        val DATA_URL_PATTERN = Regex(
+            "^data:(image/[^;,]+)(?:;charset=[^;,]+)?;base64,(.+)$",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        val IMAGE_NAME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
     }
     private val documentManager = FileDocumentManager.getInstance()
     private val scrollPositions = MarkTextScrollPositions.getInstance(project)
@@ -471,6 +480,15 @@ internal class MarkTextFileEditor(
                 }
             }
             "status" -> LOG.info("Web startup: ${message.get("message")?.asString}")
+            "saveImage" -> {
+                val dataUrl = message.get("dataUrl")?.asString ?: return
+                val requestId = message.get("requestId")?.asInt ?: return
+                val saved = savePastedImage(dataUrl)
+                bridge.call(
+                    "imageSaved",
+                    gson.toJson(mapOf("requestId" to requestId, "src" to saved)),
+                )
+            }
             "openLink" -> {
                 val href = message.get("href")?.asString ?: return
                 openLink(href)
@@ -480,6 +498,45 @@ internal class MarkTextFileEditor(
                 project.getService(MarkTextNotificationService::class.java).report(detail)
             }
         }
+    }
+
+    /**
+     * 把粘贴进来的位图保存到文档旁的 `assets/` 目录，返回 Markdown 可用的相对路径。
+     *
+     * 只处理 base64 的 data URL（剪贴板位图就是这么进来的）；保存失败时返回 null，
+     * 调用方会继续使用原 data URL，不至于丢内容。
+     */
+    private fun savePastedImage(dataUrl: String): String? {
+        val match = DATA_URL_PATTERN.matchEntire(dataUrl) ?: return null
+        val mime = match.groupValues[1].lowercase()
+        val bytes = runCatching { Base64.getMimeDecoder().decode(match.groupValues[2]) }
+            .getOrNull() ?: return null
+        val extension = when (mime) {
+            "image/jpeg", "image/jpg" -> "jpg"
+            "image/gif" -> "gif"
+            "image/webp" -> "webp"
+            "image/bmp" -> "bmp"
+            "image/tiff" -> "tiff"
+            "image/svg+xml" -> "svg"
+            else -> "png"
+        }
+        val parent = file.parent ?: return null
+        val directory = File(parent.path, IMAGE_ASSETS_DIR)
+        if (!directory.isDirectory && !directory.mkdirs()) {
+            LOG.warn("Could not create image directory ${directory.path}")
+            return null
+        }
+        val stamp = LocalDateTime.now().format(IMAGE_NAME_FORMAT)
+        var name = "image-$stamp.$extension"
+        var suffix = 1
+        while (File(directory, name).exists())
+            name = "image-$stamp-${suffix++}.$extension"
+        return runCatching {
+            File(directory, name).writeBytes(bytes)
+            "$IMAGE_ASSETS_DIR/$name"
+        }.onFailure {
+            LOG.warn("Could not save pasted image to ${directory.path}", it)
+        }.getOrNull()
     }
 
     /**
