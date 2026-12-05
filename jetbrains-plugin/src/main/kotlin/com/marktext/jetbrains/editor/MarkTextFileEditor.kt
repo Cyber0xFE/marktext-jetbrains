@@ -353,8 +353,10 @@ internal class MarkTextFileEditor(
 
     private fun replayToBrowser(event: AnActionEvent) {
         val keyEvent = event.inputEvent as? KeyEvent ?: return
-        if (!browser.isCefBrowserCreated) return
-        browser.cefBrowser.sendKeyEvent(keyEvent)
+        // 公开 API 里没有“浏览器是否已创建”的查询：getCefBrowser() 在创建前会抛异常，
+        // 这里捕获后直接丢掉该按键（此时页面还没就绪，用户也看不到可交互的内容）。
+        val cefBrowser = runCatching { browser.cefBrowser }.getOrNull() ?: return
+        cefBrowser.sendKeyEvent(keyEvent)
     }
 
     /**
