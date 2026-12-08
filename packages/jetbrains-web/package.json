@@ -1,6 +1,6 @@
 {
   "name": "@marktext/jetbrains-web",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Muya web host used by the MarkText IntelliJ Platform plugin",
