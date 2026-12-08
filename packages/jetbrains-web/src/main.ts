@@ -59,6 +59,7 @@ interface HostMessage {
   scrollTop?: number
   selection?: TSelectionState | null
   toc?: unknown
+  selectionOccurrence?: number | null
   dataUrl?: string
   requestId?: number
   src?: string | null
@@ -66,6 +67,37 @@ interface HostMessage {
   index?: number
   message?: string
   href?: string
+}
+
+interface SelectionSource {
+  getSelectedText(): string
+  getMarkdown(): string
+  getCursorOffset(): { anchor: { line: number; ch: number } | null; focus: { line: number; ch: number } | null } | null
+}
+
+// 选中文本在 Muya 序列化后的 markdown 里、选区起点之前出现了几次。
+// 插件端据此在 IDE 原文里取第 n 个匹配，不依赖行号（Muya 会合并空行，行号会和原文错位）。
+function selectionOccurrence(source: SelectionSource): number | null {
+  const text = source.getSelectedText()
+  if (!text) return null
+  const cursor = source.getCursorOffset()
+  if (!cursor) return null
+  const { anchor, focus } = cursor
+  if (!anchor || !focus) return null
+  const start =
+    anchor.line < focus.line || (anchor.line === focus.line && anchor.ch <= focus.ch) ? anchor : focus
+  const markdown = source.getMarkdown()
+  const lines = markdown.split('\n')
+  let index = start.ch
+  for (let i = 0; i < start.line && i < lines.length; i++) index += lines[i].length + 1
+  if (!markdown.startsWith(text, index)) return null
+  let count = 0
+  let pos = markdown.indexOf(text)
+  while (pos >= 0 && pos < index) {
+    count++
+    pos = markdown.indexOf(text, pos + 1)
+  }
+  return count
 }
 
 interface HostWindow extends Window {
@@ -259,6 +291,7 @@ function createEditor(payload: DocumentPayload): void {
       markdown,
       selectedText: editor.getSelectedText(),
       selection: editor.getSelectionState(),
+      selectionOccurrence: selectionOccurrence(editor),
       toc: editor.getTOC()
     })
     scheduleLineNumberRefresh()
@@ -270,6 +303,7 @@ function createEditor(payload: DocumentPayload): void {
     if (!editor) return
     sendMessage({
       type: 'selectionChanged',
+      selectionOccurrence: selectionOccurrence(editor),
       selectedText: editor.getSelectedText(),
       selection: editor.getSelectionState()
     })

@@ -454,12 +454,12 @@ internal class MarkTextFileEditor(
                 // 文档更新后再对一次影子 Editor 的选区，保证行号不落后。
                 val text = runCatching { message.get("selectedText")?.asString }.getOrNull().orEmpty()
                 selectedText = text
-                syncShadowEditorSelection(text)
+                syncShadowEditorSelection(text, message.get("selectionOccurrence"))
             }
             "selectionChanged" -> {
                 val text = runCatching { message.get("selectedText")?.asString }.getOrNull().orEmpty()
                 selectedText = text
-                syncShadowEditorSelection(text)
+                syncShadowEditorSelection(text, message.get("selectionOccurrence"))
             }
             "scrollPositionChanged" -> {
                 val scrollTop = message.get("scrollTop")?.asInt ?: return
@@ -666,7 +666,7 @@ internal class MarkTextFileEditor(
      * 同步后 [Editor] 的 SelectionModel 会广播 SelectionEvent，监听该事件的 AI 插件
      * （如 Qoder 的“自动选中作为上下文”）就能拿到与 Muya 一致的文件、行号和选中文本。
      */
-    private fun syncShadowEditorSelection(selectedText: String) {
+    private fun syncShadowEditorSelection(selectedText: String, occurrence: com.google.gson.JsonElement?) {
         val target = document ?: return
         val editor = shadowEditor ?: return
         ApplicationManager.getApplication().invokeLater {
@@ -675,7 +675,8 @@ internal class MarkTextFileEditor(
             val range = if (selectedText.isBlank())
                 null
             else
-                findSelectedRange(target.text, selectedText)
+                rangeFromOccurrence(target.text, selectedText, occurrence)
+                    ?: findSelectedRange(target.text, selectedText)
             val selectionModel = editor.selectionModel
             if (range == null) {
                 lastSyncedSelection = null
@@ -690,6 +691,16 @@ internal class MarkTextFileEditor(
             lastSyncedSelection = range
             selectionModel.setSelection(range.startOffset, range.endOffset)
         }
+    }
+
+    /** 按 Muya 给出的“第几次出现”（0 起始）在 IDE 原文里取对应的精确匹配，不依赖行号；取不到时返回 null，由调用方回退到文本搜索。 */
+    private fun rangeFromOccurrence(
+        source: String,
+        selectedText: String,
+        occurrence: com.google.gson.JsonElement?,
+    ): TextRange? {
+        val index = runCatching { occurrence?.takeIf { !it.isJsonNull }?.asInt }.getOrNull() ?: return null
+        return exactMatches(source, selectedText).getOrNull(index)
     }
 
     private fun findSelectedRange(source: String, selectedText: String): TextRange? {
