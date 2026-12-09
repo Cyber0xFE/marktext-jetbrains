@@ -366,6 +366,8 @@ function scrollToHeading(text: string): void {
     ?? headings.find((element) => normalize(element.textContent ?? '').includes(normalized))
   // 跳转后保持阅读进度一致，避免结构视图在目标标题与原文之间来回选中
   if (target) markReported(headings.indexOf(target), (target.textContent ?? '').trim())
+  // 平滑滚动途中会经过其他标题，期间不上报视口标题，否则结构视图会被中途标题抢走选中并反向跳转
+  if (target) viewportReportSuppressedUntil = performance.now() + HEADING_JUMP_SUPPRESS_MS
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
@@ -374,6 +376,8 @@ const SCROLL_REPORT_INTERVAL_MS = 250
 let viewportReportTimer: number | null = null
 let viewportReportFrame: number | null = null
 let lastReportedKey = ''
+const HEADING_JUMP_SUPPRESS_MS = 1200
+let viewportReportSuppressedUntil = 0
 
 function markReported(index: number, text: string): void {
   lastReportedKey = `${index}:${text}`
@@ -406,6 +410,7 @@ function currentViewportHeading(): { index: number; text: string } {
 }
 
 function reportViewportHeading(): void {
+  if (performance.now() < viewportReportSuppressedUntil) return
   const { index, text } = currentViewportHeading()
   if (index < 0 || text === '') return
   const key = `${index}:${text}`
