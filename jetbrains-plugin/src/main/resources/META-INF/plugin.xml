@@ -14,16 +14,9 @@
     ]]></description>
 
     <change-notes><![CDATA[
-        <h3>0.1.3</h3>
+        <h3>0.1.4</h3>
         <ul>
-            <li>Fixed the wrong line number shown in AI tools (e.g. Qoder) for the selected code: the selection is now mapped back to the original file by the occurrence index of the selected text, so it no longer jumps to the first match (such as line 9) when the same text appears several times or when Muya collapses consecutive blank lines.<br/>修复 AI 工具（如 Qoder）里“已选代码”行号错误：现在按选中文本的出现次数把选区还原到原文，不再因为文本多处重复、或 Muya 合并连续空行导致行号错位，总是定位到第一处匹配（例如第 9 行）。</li>
-        </ul>
-        <h3>0.1.2</h3>
-        <ul>
-            <li>Pasted bitmaps are now saved next to the document: the image is written to an <code>assets/</code> folder beside the Markdown file with a timestamped name, and the document references it by relative path instead of an inline base64 data URL. If saving fails, the data URL is kept so no content is lost.<br/>粘贴图片自动落盘：剪贴板位图写入 Markdown 文件旁的 <code>assets/</code> 目录，按 MIME 推断扩展名、用时间戳命名并避免重名，正文改用相对路径引用，不再插入一长串 base64。保存失败或超时会退回原 data URL，内容不会丢。</li>
-            <li>Enter, Tab, Backspace, Delete, arrow keys, Home/End and PageUp/Down no longer get swallowed by IDE editor actions: the original key events are now replayed to the embedded browser, so typing works in Muya again and a stray Enter no longer rebuilds the whole document and wipes the undo history.<br/>修复编辑键被 IDE keymap 抢走：焦点在编辑器里时 Enter、Tab、Backspace、方向键、Home/End、PageUp/Down 会先被 IDE 的 Editor 动作吃掉，Muya 收不到按键。现在这些按键重放给内嵌浏览器，由 Muya 自己处理，Enter 也不会再写回文档触发整篇重建、清空撤销历史。</li>
-            <li>Ctrl+A / Ctrl+C / Ctrl+X / Ctrl+V and Ctrl+Insert / Shift+Insert are replayed to the browser's native clipboard handling, so paste inserts at the caret instead of at the top of the file.<br/>修复剪贴板快捷键：Ctrl+A/C/X/V 与 Ctrl+Insert、Shift+Insert 交给浏览器原生剪贴板处理，粘贴内容落在光标处，不再插到文档开头。</li>
-            <li>Pre-initialized the proxy configuration service before creating the JCEF browser, so restoring a Markdown editor tab no longer triggers the platform's "Class initialization must not depend on services" error in the IDE log.<br/>修复还原编辑器标签时的日志告警：构造 JCEF 浏览器前先预初始化代理配置服务，重启 IDE 后恢复 Markdown 编辑器不再打印 “Class initialization must not depend on services” 错误日志。</li>
+            <li>Clicking a heading in the structure view now keeps the selection on the target heading: while the editor smoothly scrolls to it, viewport heading reports are paused for a moment, so headings passed on the way no longer steal the selection and bounce the view back.<br/>修复结构视图点击标题后选中被抢走：从结构视图跳转到某个标题时，编辑器平滑滚动途中会经过其他标题，现在跳转期间暂停视口标题上报，中途标题不再抢走结构视图的选中项、也不再反向跳回。</li>
         </ul>
     ]]></change-notes>
 
