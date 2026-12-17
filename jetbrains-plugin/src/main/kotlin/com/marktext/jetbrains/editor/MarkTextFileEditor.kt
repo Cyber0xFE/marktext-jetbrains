@@ -171,7 +171,7 @@ internal class MarkTextFileEditor(
         registerSearchShortcuts()
         registerGotoLineShortcut()
         registerEditingShortcuts()
-        bridge.load(WebBundle.html(), WebBundle.baseUrl(file.path))
+        bridge.load(WebBundle.html(), WebBundle.pageUrl())
     }
 
     override fun <T : Any> getUserData(key: Key<T>): T? = userData.getUserData(key)
