@@ -14,9 +14,10 @@
     ]]></description>
 
     <change-notes><![CDATA[
-        <h3>0.1.4</h3>
+        <h3>0.1.5</h3>
         <ul>
-            <li>Clicking a heading in the structure view now keeps the selection on the target heading: while the editor smoothly scrolls to it, viewport heading reports are paused for a moment, so headings passed on the way no longer steal the selection and bounce the view back.<br/>修复结构视图点击标题后选中被抢走：从结构视图跳转到某个标题时，编辑器平滑滚动途中会经过其他标题，现在跳转期间暂停视口标题上报，中途标题不再抢走结构视图的选中项、也不再反向跳回。</li>
+            <li>Fixed opening files from paths containing non-ASCII characters (e.g. Chinese folders) failing with ERR_FILE_NOT_FOUND: the editor page now uses a pure-ASCII virtual base URL instead of the file:// directory path, so Chromium no longer looks up a mismatched URL encoding.<br/>修复中文目录等非 ASCII 路径下打开文件报 ERR_FILE_NOT_FOUND：编辑器页面基址改用纯 ASCII 的虚拟地址，不再直接使用 file:// 目录路径，避免 Chromium 规范化路径编码后与资源注册地址对不上。</li>
+            <li>Fixed outline headings containing inline code not jumping when clicked: heading text matching now strips Muya's hidden syntax nodes (<code>.mu-remove</code>, such as leading # and backticks) and uses the visible text for both click-to-scroll and scroll-position reporting.<br/>修复大纲标题含行内代码时点击无法跳转：匹配标题时剔除 Muya 隐藏的语法符号节点（<code>.mu-remove</code>，如行首 #、反引号），改用可见文本做跳转匹配和滚动位置同步上报。</li>
         </ul>
     ]]></change-notes>
 
