@@ -357,15 +357,25 @@ function topLevelHeadingElements(): HTMLElement[] {
     .filter((heading) => !heading.closest('.mu-block-quote, .mu-bullet-list, .mu-order-list'))
 }
 
+/**
+ * 标题的可见纯文本：剔除 `.mu-remove` 中的行首 `#`、反引号、`**` 等语法符号，
+ * 与 Kotlin 端 cleanInline 后的标题文本对齐。
+ */
+function headingVisibleText(heading: HTMLElement): string {
+  const clone = heading.cloneNode(true) as HTMLElement
+  clone.querySelectorAll('.mu-remove').forEach((node) => node.remove())
+  return (clone.textContent ?? '').trim().replace(/\s+/g, ' ')
+}
+
 function scrollToHeading(text: string): void {
   const headings = topLevelHeadingElements()
   const normalize = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
   const normalized = normalize(text)
-  const exact = headings.find((element) => normalize(element.textContent ?? '') === normalized)
+  const exact = headings.find((element) => normalize(headingVisibleText(element)) === normalized)
   const target = exact
-    ?? headings.find((element) => normalize(element.textContent ?? '').includes(normalized))
+    ?? headings.find((element) => normalize(headingVisibleText(element)).includes(normalized))
   // 跳转后保持阅读进度一致，避免结构视图在目标标题与原文之间来回选中
-  if (target) markReported(headings.indexOf(target), (target.textContent ?? '').trim())
+  if (target) markReported(headings.indexOf(target), headingVisibleText(target))
   // 平滑滚动途中会经过其他标题，期间不上报视口标题，否则结构视图会被中途标题抢走选中并反向跳转
   if (target) viewportReportSuppressedUntil = performance.now() + HEADING_JUMP_SUPPRESS_MS
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -406,7 +416,7 @@ function currentViewportHeading(): { index: number; text: string } {
     else break
   }
   if (!current) return { index: -1, text: '' }
-  return { index: headings.indexOf(current), text: (current.textContent ?? '').trim() }
+  return { index: headings.indexOf(current), text: headingVisibleText(current) }
 }
 
 function reportViewportHeading(): void {
