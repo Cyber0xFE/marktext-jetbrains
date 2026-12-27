@@ -155,6 +155,10 @@ internal class MarkTextFileEditor(
                     if (!disposed) bridge.call("setWheelSensitivity", gson.toJson(value))
                 }
 
+                override fun fontSizeChanged(value: Int) {
+                    if (!disposed) bridge.call("setFontSize", gson.toJson(value))
+                }
+
                 override fun sourceLineNumbersChanged(enabled: Boolean) {
                     if (!disposed) bridge.call("setShowLineNumbers", gson.toJson(enabled))
                 }
@@ -629,6 +633,7 @@ internal class MarkTextFileEditor(
             "markdown" to markdown,
             "dirname" to file.parent?.path,
             "wheelSensitivity" to MarkTextSettings.get().wheelSensitivity(),
+            "fontSize" to MarkTextSettings.get().fontSize(),
             "editorBackgroundColor" to MarkTextSettings.get().editorBackgroundColor(),
             "editorBackgroundImageUrl" to MarkTextSettings.get().editorBackgroundImageUrl(),
             "readOnly" to readOnly,

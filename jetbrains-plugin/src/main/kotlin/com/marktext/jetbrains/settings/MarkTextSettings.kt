@@ -13,6 +13,7 @@ import java.nio.file.Paths
 class MarkTextSettings : PersistentStateComponent<MarkTextSettings.State> {
     data class State(
         var wheelSensitivity: Double = DEFAULT_WHEEL_SENSITIVITY,
+        var fontSize: Int = DEFAULT_FONT_SIZE,
         var useAsDefaultMarkdownEditor: Boolean = true,
         var showSourceLineNumbers: Boolean = false,
         var editorBackgroundColor: String? = null,
@@ -26,6 +27,7 @@ class MarkTextSettings : PersistentStateComponent<MarkTextSettings.State> {
     override fun loadState(state: State) {
         this.state = State(
             wheelSensitivity = clampSensitivity(state.wheelSensitivity),
+            fontSize = clampFontSize(state.fontSize),
             useAsDefaultMarkdownEditor = state.useAsDefaultMarkdownEditor,
             showSourceLineNumbers = state.showSourceLineNumbers,
             editorBackgroundColor = normalizeColor(state.editorBackgroundColor),
@@ -37,6 +39,12 @@ class MarkTextSettings : PersistentStateComponent<MarkTextSettings.State> {
 
     fun setWheelSensitivity(value: Double) {
         state.wheelSensitivity = clampSensitivity(value)
+    }
+
+    fun fontSize(): Int = state.fontSize
+
+    fun setFontSize(value: Int) {
+        state.fontSize = clampFontSize(value)
     }
 
     fun useAsDefaultMarkdownEditor(): Boolean = state.useAsDefaultMarkdownEditor
@@ -70,6 +78,8 @@ class MarkTextSettings : PersistentStateComponent<MarkTextSettings.State> {
     interface Listener {
         fun wheelSensitivityChanged(value: Double)
 
+        fun fontSizeChanged(value: Int)
+
         fun sourceLineNumbersChanged(enabled: Boolean)
 
         fun backgroundChanged(color: String?, imageUrl: String?)
@@ -79,6 +89,9 @@ class MarkTextSettings : PersistentStateComponent<MarkTextSettings.State> {
         const val DEFAULT_WHEEL_SENSITIVITY = 1.0
         const val MIN_WHEEL_SENSITIVITY = 0.25
         const val MAX_WHEEL_SENSITIVITY = 4.0
+        const val DEFAULT_FONT_SIZE = 18
+        const val MIN_FONT_SIZE = 12
+        const val MAX_FONT_SIZE = 32
 
         @JvmField
         val TOPIC: Topic<Listener> = Topic.create("MarkText settings", Listener::class.java)
@@ -92,6 +105,8 @@ class MarkTextSettings : PersistentStateComponent<MarkTextSettings.State> {
             } else {
                 DEFAULT_WHEEL_SENSITIVITY
             }
+
+        fun clampFontSize(value: Int): Int = value.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
 
         fun normalizeColor(value: String?): String? =
             value?.trim()?.takeIf { it.matches(Regex("^#[0-9a-fA-F]{6}$")) }?.uppercase()

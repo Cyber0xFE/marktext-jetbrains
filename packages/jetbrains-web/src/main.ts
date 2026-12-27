@@ -31,6 +31,7 @@ interface DocumentPayload {
   markdown: string
   dirname?: string
   wheelSensitivity?: number
+  fontSize?: number
   editorBackgroundColor?: string | null
   editorBackgroundImageUrl?: string | null
   readOnly?: boolean
@@ -108,6 +109,7 @@ interface HostWindow extends Window {
     setReadOnly: (readOnly: boolean) => void
     setOptions: (options: Partial<IMuyaOptions>) => void
     setWheelSensitivity: (sensitivity: number) => void
+    setFontSize: (fontSize: number) => void
     setShowLineNumbers: (show: boolean) => void
     setEditorBackground: (background: { color?: string | null; imageUrl?: string | null }) => void
     scrollToHeading: (text: string) => void
@@ -253,6 +255,7 @@ function createEditor(payload: DocumentPayload): void {
   sendMessage({ type: 'status', message: 'Muya plugins registered' })
 
   const options: Partial<IMuyaOptions> = {
+    fontSize: payload.fontSize ?? 18,
     ...payload.options,
     markdown: payload.markdown,
     readOnly: payload.readOnly === true,
@@ -334,6 +337,7 @@ function loadDocument(payload: DocumentPayload): void {
     if (typeof payload.readOnly === 'boolean') editor.setReadOnly(payload.readOnly)
     if (payload.options) editor.setOptions(payload.options, true)
     if (typeof payload.wheelSensitivity === 'number') smoothWheelScroll?.setSensitivity(payload.wheelSensitivity)
+    if (typeof payload.fontSize === 'number') editor.setOptions({ fontSize: payload.fontSize })
   } finally {
     applyingHostDocument = false
   }
@@ -538,6 +542,7 @@ function start(): void {
     setReadOnly: (readOnly) => editor?.setReadOnly(readOnly),
     setOptions: (options) => editor?.setOptions(options, true),
     setWheelSensitivity: (sensitivity) => smoothWheelScroll?.setSensitivity(sensitivity),
+    setFontSize: (fontSize) => editor?.setOptions({ fontSize }),
     setShowLineNumbers: (show) => lineNumbers?.setVisible(show),
     setEditorBackground: (background) => setEditorBackground(background.color, background.imageUrl),
     scrollToHeading,

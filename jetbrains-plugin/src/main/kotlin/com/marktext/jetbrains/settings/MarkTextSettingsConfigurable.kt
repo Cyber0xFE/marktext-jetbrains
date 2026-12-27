@@ -22,6 +22,7 @@ import javax.swing.JTextField
 class MarkTextSettingsConfigurable : SearchableConfigurable {
     private var panel: JComponent? = null
     private var wheelSensitivitySpinner: JSpinner? = null
+    private var fontSizeSpinner: JSpinner? = null
     private var defaultEditorCheckBox: JCheckBox? = null
     private var lineNumbersCheckBox: JCheckBox? = null
     private var backgroundColor: Color? = null
@@ -50,6 +51,19 @@ class MarkTextSettingsConfigurable : SearchableConfigurable {
                 }
             }
             group("Appearance") {
+                row("Font size") {
+                    spinner(
+                        MarkTextSettings.MIN_FONT_SIZE..MarkTextSettings.MAX_FONT_SIZE,
+                        1,
+                    )
+                        .applyToComponent {
+                            editor = JSpinner.NumberEditor(this, "0")
+                            value = settings.fontSize()
+                        }
+                        .comment("Editor font size in px. Default 18, range 12 – 32.")
+                        .component
+                        .also { fontSizeSpinner = it }
+                }
                 row {
                     checkBox("Show Markdown line numbers")
                         .applyToComponent { isSelected = settings.showSourceLineNumbers() }
@@ -102,6 +116,7 @@ class MarkTextSettingsConfigurable : SearchableConfigurable {
         val spinner = wheelSensitivitySpinner ?: return false
         val settings = MarkTextSettings.get()
         return spinnerValue(spinner) != settings.wheelSensitivity() ||
+            (fontSizeSpinner?.let { spinnerValue(it).toInt() } ?: settings.fontSize()) != settings.fontSize() ||
             defaultEditorCheckBox?.isSelected != settings.useAsDefaultMarkdownEditor() ||
             lineNumbersCheckBox?.isSelected != settings.showSourceLineNumbers() ||
             selectedBackgroundColor() != settings.editorBackgroundColor() ||
@@ -112,6 +127,10 @@ class MarkTextSettingsConfigurable : SearchableConfigurable {
         val spinner = wheelSensitivitySpinner ?: return
         val value = MarkTextSettings.clampSensitivity(spinnerValue(spinner))
         MarkTextSettings.get().setWheelSensitivity(value)
+        val fontSize = MarkTextSettings.clampFontSize(
+            fontSizeSpinner?.let { spinnerValue(it).toInt() } ?: MarkTextSettings.get().fontSize(),
+        )
+        MarkTextSettings.get().setFontSize(fontSize)
         defaultEditorCheckBox?.let {
             MarkTextSettings.get().setUseAsDefaultMarkdownEditor(it.isSelected)
         }
@@ -123,6 +142,10 @@ class MarkTextSettingsConfigurable : SearchableConfigurable {
             .messageBus
             .syncPublisher(MarkTextSettings.TOPIC)
             .wheelSensitivityChanged(value)
+        ApplicationManager.getApplication()
+            .messageBus
+            .syncPublisher(MarkTextSettings.TOPIC)
+            .fontSizeChanged(fontSize)
         ApplicationManager.getApplication()
             .messageBus
             .syncPublisher(MarkTextSettings.TOPIC)
@@ -138,6 +161,7 @@ class MarkTextSettingsConfigurable : SearchableConfigurable {
 
     override fun reset() {
         wheelSensitivitySpinner?.value = MarkTextSettings.get().wheelSensitivity()
+        fontSizeSpinner?.value = MarkTextSettings.get().fontSize()
         defaultEditorCheckBox?.isSelected = MarkTextSettings.get().useAsDefaultMarkdownEditor()
         lineNumbersCheckBox?.isSelected = MarkTextSettings.get().showSourceLineNumbers()
         backgroundColor = MarkTextSettings.get().editorBackgroundColor()?.let(Color::decode)
@@ -147,6 +171,7 @@ class MarkTextSettingsConfigurable : SearchableConfigurable {
 
     override fun disposeUIResources() {
         wheelSensitivitySpinner = null
+        fontSizeSpinner = null
         defaultEditorCheckBox = null
         lineNumbersCheckBox = null
         backgroundColorButton = null
